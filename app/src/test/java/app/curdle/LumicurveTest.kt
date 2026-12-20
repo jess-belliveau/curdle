@@ -136,3 +136,12 @@ class StatsTest {
         assertEquals(13, app.curdle.data.StatsCalc.compute(bs, listOf(bag), app.curdle.data.StatsRange.All, now, utc).buckets.size)
     }
 }
+
+class GearTest {
+    @Test fun gearAppliesByMode() {
+        org.junit.Assert.assertTrue(app.curdle.data.GearKind.appliesTo("Espresso machine", "espresso"))
+        org.junit.Assert.assertFalse(app.curdle.data.GearKind.appliesTo("Espresso machine", "pour-over"))
+        org.junit.Assert.assertFalse(app.curdle.data.GearKind.appliesTo("Brewer", "espresso"))
+        org.junit.Assert.assertTrue(app.curdle.data.GearKind.appliesTo("Grinder", "espresso"))
+    }
+}

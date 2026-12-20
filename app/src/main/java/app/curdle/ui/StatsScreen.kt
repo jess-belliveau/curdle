@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,13 +22,18 @@ import java.time.ZoneId
 fun StatsScreen(vm: AppViewModel, modifier: Modifier) {
     val data by vm.data.collectAsStateWithLifecycle()
     var range by rememberSaveable { mutableStateOf(StatsRange.D30) }
+    var sharing by remember { mutableStateOf(false) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val visible = remember(data.brews) { data.brews.filterNot { it.hidden } }
     val st = remember(visible, data.bags, range) { StatsCalc.compute(visible, data.bags, range, System.currentTimeMillis(), ZoneId.systemDefault()) }
+    if (sharing) ShareImageDialog("Share stats card", vm.prefs, "curdle-stats.png", render = { StatsCard.render(ctx, st, range, it) }, onDone = { sharing = false })
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatsRange.entries.forEach { r -> FilterChip(range == r, { range = r }, label = { Text(r.label) }) }
+                if (visible.isNotEmpty()) AssistChip(onClick = { sharing = true }, label = { Text("Share") },
+                    leadingIcon = { Icon(Icons.Filled.Share, null, Modifier.size(18.dp)) })
             }
         }
         if (visible.isEmpty()) { item { Text("No brews yet. Sync your scale or add a brew to see stats.", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return@LazyColumn }

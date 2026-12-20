@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import app.curdle.data.ThemeMode
 import app.curdle.ui.*
 
 class MainActivity : ComponentActivity() {
@@ -21,15 +22,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            val dark = androidx.compose.foundation.isSystemInDarkTheme()
-            val ctx = LocalContext.current
-            val scheme = when {
-                android.os.Build.VERSION.SDK_INT >= 31 ->
-                    if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-                dark -> darkColorScheme()
-                else -> lightColorScheme()
+            val mode by vm.prefs.mode.collectAsState()
+            val theme by vm.prefs.theme.collectAsState()
+            val dark = when (mode) {
+                ThemeMode.System -> androidx.compose.foundation.isSystemInDarkTheme()
+                ThemeMode.Light -> false
+                ThemeMode.Dark -> true
             }
-            MaterialTheme(colorScheme = scheme) { CurdleApp(vm) }
+            CurdleTheme(theme, dark) { CurdleApp(vm) }
         }
     }
 
@@ -48,8 +48,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val label: String) { Brews("Brews"), Stats("Stats"), Beans("Beans"), Recipes("Recipes"), Debug("Debug") }
+private enum class Tab(val label: String) { Brews("Brews"), Stats("Stats"), Beans("Beans"), Gear("Gear"), Recipes("Recipes"), Debug("Debug") }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CurdleApp(vm: AppViewModel) {
     var tab by remember { mutableStateOf(Tab.Brews) }
@@ -61,19 +62,28 @@ fun CurdleApp(vm: AppViewModel) {
         }
     }
 
+    var settings by remember { mutableStateOf(false) }
+    if (settings) SettingsDialog(vm.prefs) { settings = false }
     Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Curdle") },
+                actions = { IconButton(onClick = { settings = true }) { Icon(Icons.Filled.Palette, "Appearance") } },
+            )
+        },
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             NavigationBar {
                 Tab.entries.filter { it != Tab.Debug || BuildConfig.DEBUG }.forEach { t ->
                     NavigationBarItem(
-                        selected = tab == t, onClick = { tab = t }, label = { Text(t.label) },
+                        selected = tab == t, onClick = { tab = t }, label = { Text(t.label) }, alwaysShowLabel = false,
                         icon = {
                             Icon(
                                 when (t) {
                                     Tab.Brews -> Icons.Filled.Scale
                                     Tab.Stats -> Icons.Filled.BarChart
                                     Tab.Beans -> Icons.Filled.Coffee
+                                    Tab.Gear -> Icons.Filled.Build
                                     Tab.Recipes -> Icons.Filled.MenuBook
                                     Tab.Debug -> Icons.Filled.BugReport
                                 }, null,
@@ -89,6 +99,7 @@ fun CurdleApp(vm: AppViewModel) {
             Tab.Brews -> BrewsScreen(vm, m)
             Tab.Stats -> StatsScreen(vm, m)
             Tab.Beans -> BeansScreen(vm, m)
+            Tab.Gear -> GearScreen(vm, m)
             Tab.Recipes -> RecipesScreen(vm, m)
             Tab.Debug -> DebugScreen(vm, m)
         }

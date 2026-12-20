@@ -41,6 +41,35 @@ data class Recipe(
 )
 
 @Serializable
+data class Gear(
+    val id: String,
+    val name: String,
+    val kind: String = GearKind.GRINDER,
+    val notes: String = "",
+    /** Applied automatically to new brews (one default per kind, except tools). */
+    val isDefault: Boolean = false,
+)
+
+/** Snapshot of a piece of gear stored on a brew, so the card survives renames and deletes. */
+@Serializable
+data class GearRef(val id: String, val name: String, val kind: String)
+
+object GearKind {
+    const val MACHINE = "Espresso machine"
+    const val GRINDER = "Grinder"
+    const val BREWER = "Brewer"
+    const val TOOL = "Tool"
+    val all = listOf(MACHINE, GRINDER, BREWER, TOOL)
+
+    /** Which kinds make sense for a brew mode ("espresso" or pour-over style). */
+    fun appliesTo(kind: String, mode: String) = when (kind) {
+        MACHINE -> mode == "espresso"
+        BREWER -> mode != "espresso"
+        else -> true
+    }
+}
+
+@Serializable
 data class Brew(
     val id: String,
     /** "scale" (imported from a Lumicurve log) or "manual". */
@@ -68,6 +97,7 @@ data class Brew(
     val archived: Boolean = false,
     /** Scale brews are hidden, not deleted, so a re-parse can't resurrect them. */
     val hidden: Boolean = false,
+    val gear: List<GearRef> = emptyList(),
 ) {
     val ratio: Float get() = if (doseG > 0f) yieldG / doseG else 0f
     val avgFlow: Float get() = if (seconds > 0) yieldG / seconds else 0f
@@ -82,4 +112,5 @@ data class AppData(
     val brews: List<Brew> = emptyList(),
     val recipes: List<Recipe> = emptyList(),
     val pulls: List<PullMeta> = emptyList(),
+    val gear: List<Gear> = emptyList(),
 )

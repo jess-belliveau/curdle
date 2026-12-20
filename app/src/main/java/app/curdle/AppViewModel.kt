@@ -19,6 +19,7 @@ sealed interface SyncState {
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
+    val prefs = Prefs(app)
     val client = LumicurveClient(app)
     val data: StateFlow<AppData> = store.data
     val recipes: StateFlow<List<Recipe>> = store.data
@@ -68,7 +69,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val pulls = store.data.value.pulls.sortedBy { it.time }.map { LogPull(it.id, it.time, store.readPull(it)) }
         val parsed = LumicurveLog.parse(pulls)
         val before = store.data.value.brews.count { it.source == "scale" }
-        store.update { d -> d.copy(brews = BrewImporter.merge(d.brews, parsed)) }
+        store.update { d ->
+            val known = d.brews.map { it.id }.toSet()
+            // Newly imported brews get your default gear; existing brews are left alone.
+            d.copy(brews = BrewImporter.merge(d.brews, parsed).map { if (it.id !in known && it.gear.isEmpty()) it.copy(gear = defaultGear(d.gear, it.mode)) else it })
+        }
         return store.data.value.brews.count { it.source == "scale" } - before
     }
 
@@ -89,8 +94,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun newManualBrew(): Brew {
         val now = System.currentTimeMillis()
-        return Brew(id = UUID.randomUUID().toString(), source = "manual", createdAt = now, sortKey = now)
+        return Brew(id = UUID.randomUUID().toString(), source = "manual", createdAt = now, sortKey = now,
+            gear = defaultGear(store.data.value.gear, "pour-over"))
     }
+
+    private fun defaultGear(all: List<Gear>, mode: String) =
+        all.filter { it.isDefault && GearKind.appliesTo(it.kind, mode) }.map { GearRef(it.id, it.name, it.kind) }
+
+    // ---- Gear ----
+    fun saveGear(g: Gear) = store.update { d ->
+        val gear = (if (d.gear.any { it.id == g.id }) d.gear.map { if (it.id == g.id) g else it } else d.gear + g)
+            // One default per kind, except tools where several can be on.
+            .map { if (g.isDefault && it.id != g.id && it.kind == g.kind && g.kind != GearKind.TOOL) it.copy(isDefault = false) else it }
+        val ref = GearRef(g.id, g.name, g.kind)
+        d.copy(gear = gear, brews = d.brews.map { b -> if (b.gear.any { it.id == g.id }) b.copy(gear = b.gear.map { if (it.id == g.id) ref else it }) else b })
+    }
+    fun deleteGear(id: String) = store.update { d -> d.copy(gear = d.gear.filterNot { it.id == id }) }
 
     private fun adjustBag(bags: List<Bag>, id: String?, deltaG: Int) =
         if (id == null) bags else bags.map { if (it.id == id) it.copy(weightG = (it.weightG + deltaG).coerceAtLeast(0)) else it }

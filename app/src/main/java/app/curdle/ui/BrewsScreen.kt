@@ -43,6 +43,9 @@ import app.curdle.AppViewModel
 import app.curdle.SyncState
 import app.curdle.ble.FoundDevice
 import app.curdle.data.Bag
+import app.curdle.data.Gear
+import app.curdle.data.GearKind
+import app.curdle.data.GearRef
 import app.curdle.data.Brew
 import app.curdle.data.Recipe
 
@@ -59,6 +62,7 @@ fun BrewsScreen(vm: AppViewModel, modifier: Modifier) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Brew?>(null) }
+    var sharing by remember { mutableStateOf<Brew?>(null) }
     var view by rememberSaveable { mutableStateOf(View.All) }
     var sort by rememberSaveable { mutableStateOf(SortBy.Newest) }
 
@@ -144,9 +148,12 @@ fun BrewsScreen(vm: AppViewModel, modifier: Modifier) {
             Icon(Icons.Filled.Add, "Add brew")
         }
     }
+    sharing?.let { b ->
+        ShareCardDialog(b, bags.bags.firstOrNull { it.id == b.bagId }, vm.prefs, onDone = { sharing = null })
+    }
     editing?.let { b ->
-        BrewDialog(b, bags.bags, recipes, onSave = { vm.saveBrew(it); editing = null },
-            onShare = if (all.any { it.id == b.id }) ({ cur -> scope.launch { BrewCard.share(ctx, cur, bags.bags.firstOrNull { it.id == cur.bagId }) } }) else null,
+        BrewDialog(b, bags.bags, bags.gear, recipes, onSave = { vm.saveBrew(it); editing = null },
+            onShare = if (all.any { it.id == b.id }) ({ cur -> sharing = cur }) else null,
             onDelete = if (all.any { it.id == b.id }) ({ vm.deleteBrew(b); editing = null }) else null, onDismiss = { editing = null })
     }
 }
@@ -294,7 +301,7 @@ private fun SyncCard(vm: AppViewModel) {
 }
 
 @Composable
-private fun BrewDialog(initial: Brew, bags: List<Bag>, recipes: List<Recipe>, onSave: (Brew) -> Unit, onShare: ((Brew) -> Unit)?, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
+private fun BrewDialog(initial: Brew, bags: List<Bag>, gear: List<Gear>, recipes: List<Recipe>, onSave: (Brew) -> Unit, onShare: ((Brew) -> Unit)?, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
     var b by remember { mutableStateOf(initial) }
     val manual = b.source == "manual"
     AlertDialog(
@@ -319,6 +326,17 @@ private fun BrewDialog(initial: Brew, bags: List<Bag>, recipes: List<Recipe>, on
                     bags.map { (it.name.ifBlank { "Untitled bag" }) to it.id } + ("No bag" to null)) { b = b.copy(bagId = it) }
                 Picker("Recipe", b.recipeTitle ?: "No recipe", recipes.map { it.title to it.title } + ("No recipe" to null)) { b = b.copy(recipeTitle = it) }
                 OutlinedTextField(b.grind, { b = b.copy(grind = it) }, label = { Text("Grind setting") }, singleLine = true)
+                if (gear.isNotEmpty()) {
+                    Text("Gear", style = MaterialTheme.typography.labelMedium)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        gear.filter { GearKind.appliesTo(it.kind, b.mode) || b.gear.any { r -> r.id == it.id } }.forEach { g ->
+                            val on = b.gear.any { it.id == g.id }
+                            FilterChip(on, { b = b.copy(gear = if (on) b.gear.filterNot { it.id == g.id } else b.gear + GearRef(g.id, g.name, g.kind)) },
+                                { Text(g.name.ifBlank { g.kind }) })
+                        }
+                    }
+                }
                 Stars(b.rating) { b = b.copy(rating = it) }
                 OutlinedTextField(b.notes, { b = b.copy(notes = it) }, label = { Text("Notes") })
             }
