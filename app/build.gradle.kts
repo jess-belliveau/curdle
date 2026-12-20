@@ -12,11 +12,25 @@ android {
         applicationId = "app.curdle"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes these from the git tag / run number: -PversionName=1.2.3 -PversionCode=42
+        versionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "0.1.0"
+    }
+    // Release signing is optional: set these env vars (CI reads them from repository secrets).
+    val keystore = System.getenv("CURDLE_KEYSTORE")
+    if (keystore != null) {
+        signingConfigs.create("release") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("CURDLE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("CURDLE_KEY_ALIAS")
+            keyPassword = System.getenv("CURDLE_KEY_PASSWORD")
+        }
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
