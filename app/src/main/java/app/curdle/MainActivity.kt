@@ -1,0 +1,96 @@
+package app.curdle
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import app.curdle.ui.*
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handleIntent(intent)
+        setContent {
+            val dark = androidx.compose.foundation.isSystemInDarkTheme()
+            val ctx = LocalContext.current
+            val scheme = when {
+                android.os.Build.VERSION.SDK_INT >= 31 ->
+                    if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+                dark -> darkColorScheme()
+                else -> lightColorScheme()
+            }
+            MaterialTheme(colorScheme = scheme) { CurdleApp(vm) }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(i: Intent?) {
+        val text = when (i?.action) {
+            Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_VIEW -> i.dataString
+            else -> null
+        } ?: return
+        vm.importRecipe(text)
+    }
+}
+
+private enum class Tab(val label: String) { Brews("Brews"), Stats("Stats"), Beans("Beans"), Recipes("Recipes"), Debug("Debug") }
+
+@Composable
+fun CurdleApp(vm: AppViewModel) {
+    var tab by remember { mutableStateOf(Tab.Brews) }
+    val snack = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) {
+        vm.messages.collect { m ->
+            val r = snack.showSnackbar(m.text, actionLabel = m.undoLabel, duration = SnackbarDuration.Long)
+            if (r == SnackbarResult.ActionPerformed) m.undo?.invoke()
+        }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snack) },
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.filter { it != Tab.Debug || BuildConfig.DEBUG }.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t, onClick = { tab = t }, label = { Text(t.label) },
+                        icon = {
+                            Icon(
+                                when (t) {
+                                    Tab.Brews -> Icons.Filled.Scale
+                                    Tab.Stats -> Icons.Filled.BarChart
+                                    Tab.Beans -> Icons.Filled.Coffee
+                                    Tab.Recipes -> Icons.Filled.MenuBook
+                                    Tab.Debug -> Icons.Filled.BugReport
+                                }, null,
+                            )
+                        },
+                    )
+                }
+            }
+        },
+    ) { pad ->
+        val m = Modifier.padding(pad)
+        when (tab) {
+            Tab.Brews -> BrewsScreen(vm, m)
+            Tab.Stats -> StatsScreen(vm, m)
+            Tab.Beans -> BeansScreen(vm, m)
+            Tab.Recipes -> RecipesScreen(vm, m)
+            Tab.Debug -> DebugScreen(vm, m)
+        }
+    }
+}
