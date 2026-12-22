@@ -323,7 +323,9 @@ private fun BrewDialog(initial: Brew, bags: List<Bag>, gear: List<Gear>, recipes
                     label = { Text(if (!manual && !b.doseManual) "Dose g (estimated from the log — correct it)" else "Dose g") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
                 Picker("Bag", b.bagId?.let { id -> bags.firstOrNull { it.id == id }?.name?.ifBlank { "Untitled bag" } } ?: "No bag",
-                    bags.map { (it.name.ifBlank { "Untitled bag" }) to it.id } + ("No bag" to null)) { b = b.copy(bagId = it) }
+                    bags.map { (it.name.ifBlank { "Untitled bag" }) to it.id } + ("No bag" to null), selected = b.bagId,
+                    icon = { id -> bags.firstOrNull { it.id == id }?.takeIf { it.startWeightG > 0 }?.let { BagIcon(it.fullness, size = 20.dp) } },
+                ) { b = b.copy(bagId = it) }
                 Picker("Recipe", b.recipeTitle ?: "No recipe", recipes.map { it.title to it.title } + ("No recipe" to null)) { b = b.copy(recipeTitle = it) }
                 OutlinedTextField(b.grind, { b = b.copy(grind = it) }, label = { Text("Grind setting") }, singleLine = true)
                 if (gear.isNotEmpty()) {
@@ -353,12 +355,19 @@ private fun BrewDialog(initial: Brew, bags: List<Bag>, gear: List<Gear>, recipes
 }
 
 @Composable
-private fun Picker(label: String, current: String, options: List<Pair<String, String?>>, onPick: (String?) -> Unit) {
+private fun Picker(label: String, current: String, options: List<Pair<String, String?>>, selected: String? = null,
+                   icon: (@Composable (String?) -> Unit)? = null, onPick: (String?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) { Text("$label: $current") }
+        OutlinedButton(onClick = { open = true }) {
+            if (icon != null && selected != null) { icon(selected); Spacer(Modifier.width(8.dp)) }
+            Text("$label: $current")
+        }
         DropdownMenu(open, { open = false }) {
-            options.forEach { (name, value) -> DropdownMenuItem({ Text(name) }, { onPick(value); open = false }) }
+            options.forEach { (name, value) ->
+                DropdownMenuItem({ Text(name) }, { onPick(value); open = false },
+                    leadingIcon = if (icon != null && value != null) ({ icon(value) }) else null)
+            }
         }
     }
 }

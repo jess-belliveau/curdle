@@ -11,10 +11,18 @@ data class Bag(
     val process: String = "",
     val variety: String = "",
     val roast: String = "",
+    /** Grams left in the bag. Brews assigned to the bag take their dose off this. */
     val weightG: Int = 0,
+    /** Grams in the bag when it was entered; 0 = unknown. */
+    val startWeightG: Int = 0,
     val notes: String = "",
+    /** File name of the scanned label photo in the app's bag photo folder; empty = none. */
+    val photo: String = "",
     val createdAt: Long = System.currentTimeMillis(),
-)
+) {
+    /** 0..1 of the bag left, or null when the starting weight is unknown. */
+    val fullness: Float? get() = if (startWeightG > 0) (weightG.toFloat() / startWeightG).coerceIn(0f, 1f) else null
+}
 
 @Serializable
 data class Step(
@@ -113,4 +121,16 @@ data class AppData(
     val recipes: List<Recipe> = emptyList(),
     val pulls: List<PullMeta> = emptyList(),
     val gear: List<Gear> = emptyList(),
-)
+) {
+    /**
+     * Bags saved before [Bag.startWeightG] existed only know what's left. Their start weight is
+     * rebuilt from what's left plus the doses of the brews that drew from them.
+     */
+    fun migrated(): AppData {
+        if (bags.none { it.startWeightG == 0 && it.weightG > 0 }) return this
+        return copy(bags = bags.map { bag ->
+            if (bag.startWeightG != 0 || bag.weightG <= 0) bag
+            else bag.copy(startWeightG = bag.weightG + brews.filter { it.bagId == bag.id && !it.hidden }.sumOf { it.doseG.toInt() })
+        })
+    }
+}

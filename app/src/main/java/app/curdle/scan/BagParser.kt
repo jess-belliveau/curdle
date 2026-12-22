@@ -30,7 +30,7 @@ object BagParser {
         return Bag(
             id = UUID.randomUUID().toString(), name = name, roaster = roaster,
             origin = find(countries), process = find(processes), variety = find(varieties),
-            roast = find(roasts), weightG = weight, notes = notes,
+            roast = find(roasts), weightG = weight, startWeightG = weight, notes = notes,
         )
     }
 }

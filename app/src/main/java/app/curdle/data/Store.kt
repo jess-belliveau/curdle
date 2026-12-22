@@ -11,12 +11,35 @@ class Store(context: Context) {
     internal val dataFile = File(context.filesDir, "curdle.json")
     private val file get() = dataFile
     private val logDir = File(context.filesDir, "logs").apply { mkdirs() }
+    private val photoDir = File(context.filesDir, "bags").apply { mkdirs() }
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _data = MutableStateFlow(load())
     val data: StateFlow<AppData> = _data
 
+    init { prunePhotos() }
+
+    // ---- Bag photos ----
+    fun photoFile(name: String): File? = name.takeIf { it.isNotBlank() }?.let { File(photoDir, it) }?.takeIf { it.isFile }
+
+    /** Writes a bag's label photo and returns its file name. */
+    fun writePhoto(bagId: String, jpeg: ByteArray): String {
+        val name = "${bagId.filter { it.isLetterOrDigit() || it == '-' }}-${System.currentTimeMillis()}.jpg"
+        val tmp = File(photoDir, "$name.tmp")
+        tmp.writeBytes(jpeg)
+        check(tmp.renameTo(File(photoDir, name))) { "Could not save the photo" }
+        return name
+    }
+
+    fun deletePhoto(name: String) { photoFile(name)?.delete() }
+
+    /** Removes photos no bag points at (a scan that was cancelled, or a crash mid-save). */
+    private fun prunePhotos() {
+        val keep = _data.value.bags.map { it.photo }.toSet()
+        photoDir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
+    }
+
     private fun load(): AppData = runCatching {
-        json.decodeFromString<AppData>(file.readText())
+        json.decodeFromString<AppData>(file.readText()).migrated()
     }.getOrDefault(AppData())
 
     @Synchronized

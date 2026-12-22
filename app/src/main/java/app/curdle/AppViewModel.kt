@@ -34,7 +34,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _sync = MutableStateFlow<SyncState>(SyncState.Idle)
     val sync: StateFlow<SyncState> = _sync
     val messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
-    private fun say(text: String, undoLabel: String? = null, undo: (() -> Unit)? = null) { messages.tryEmit(UiMessage(text, undoLabel, undo)) }
+    fun say(text: String, undoLabel: String? = null, undo: (() -> Unit)? = null) { messages.tryEmit(UiMessage(text, undoLabel, undo)) }
     private var syncJob: Job? = null
 
     /** Pull the scale's log, persist the raw text first, then derive brews from every stored log. */
@@ -80,6 +80,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Debug ----
     fun logText(meta: PullMeta): String = store.readPull(meta)
     fun logFile(meta: PullMeta): java.io.File = store.pullFile(meta)
+
+    /** Copies one raw log, byte for byte, to [out] (a file the user picked, e.g. on Google Drive). */
+    fun exportLog(meta: PullMeta, out: java.io.OutputStream) = logFile(meta).inputStream().use { it.copyTo(out) }
+
+    /**
+     * Writes every raw log, oldest first, into a zip on [out], plus pulls.json describing each one.
+     * The parser carries state across pulls, so the whole set is what reproduces the brew list.
+     */
+    fun exportAllLogs(out: java.io.OutputStream) {
+        val pulls = store.data.value.pulls.sortedBy { it.time }
+        java.util.zip.ZipOutputStream(out).use { zip ->
+            pulls.forEachIndexed { i, p ->
+                val f = logFile(p)
+                if (!f.isFile) return@forEachIndexed
+                zip.putNextEntry(java.util.zip.ZipEntry("logs/%03d-%s.log".format(i + 1, p.id)))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+            zip.putNextEntry(java.util.zip.ZipEntry("pulls.json"))
+            val index = pulls.joinToString(",\n", "[\n", "\n]\n") { p ->
+                """  {"id": "${p.id}", "time": ${p.time}, "timeIso": "${java.time.Instant.ofEpochMilli(p.time)}", "bytes": ${p.bytes}, "complete": ${p.complete}, "file": ${logFile(p).isFile}}"""
+            }
+            zip.write(index.toByteArray())
+            zip.closeEntry()
+        }
+    }
     fun dataFileBytes(): Long = store.dataFile.length()
 
     // ---- Brews ----
@@ -153,10 +179,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- Bags ----
-    fun saveBag(b: Bag) = store.update { d ->
-        d.copy(bags = if (d.bags.any { it.id == b.id }) d.bags.map { if (it.id == b.id) b else it } else listOf(b) + d.bags)
+    fun saveBag(b: Bag) {
+        val old = store.data.value.bags.firstOrNull { it.id == b.id }
+        store.update { d ->
+            d.copy(bags = if (old != null) d.bags.map { if (it.id == b.id) b else it } else listOf(b) + d.bags)
+        }
+        if (old != null && old.photo.isNotBlank() && old.photo != b.photo) store.deletePhoto(old.photo)
     }
-    fun deleteBag(id: String) = store.update { d -> d.copy(bags = d.bags.filterNot { it.id == id }) }
+    fun deleteBag(id: String) {
+        val bag = store.data.value.bags.firstOrNull { it.id == id }
+        store.update { d -> d.copy(bags = d.bags.filterNot { it.id == id }) }
+        bag?.photo?.let { store.deletePhoto(it) }
+    }
+
+    fun bagPhoto(b: Bag): java.io.File? = store.photoFile(b.photo)
+    fun saveBagPhoto(bagId: String, jpeg: ByteArray): String = store.writePhoto(bagId, jpeg)
+    /** Drops a photo that was never saved with its bag (scan cancelled, or replaced before saving). */
+    fun discardBagPhoto(name: String) {
+        if (name.isNotBlank() && store.data.value.bags.none { it.photo == name }) store.deletePhoto(name)
+    }
 
     // ---- Recipes ----
     fun saveRecipe(r: Recipe) = store.update { d ->

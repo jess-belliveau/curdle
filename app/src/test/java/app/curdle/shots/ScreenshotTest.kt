@@ -79,4 +79,15 @@ class ScreenshotTest {
         rule.waitForIdle()
         rule.onRoot().captureRoboImage("build/screenshots/6-filter-archived.png")
     }
+
+    @Test fun beansFullness() {
+        val vm = vm()
+        listOf(250 to 250, 250 to 140, 1000 to 90, 0 to 0).forEachIndexed { i, (start, left) ->
+            vm.saveBag(app.curdle.data.Bag("bag$i", "Bag $i", roaster = "Synthetic", weightG = left, startWeightG = start, createdAt = i.toLong()))
+        }
+        rule.setContent { CurdleApp(vm) }
+        rule.onNodeWithText("Beans").performClick()
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screenshots/7-beans-fullness.png")
+    }
 }

@@ -22,7 +22,8 @@ Sync every brew, log it, rate it, share it.
 - **Swipe to manage.** Swipe right to favourite, left to archive, left and hold to delete, with undo. Filter and sort the list.
 - **Stats.** Streaks, brews per day or week, per-method averages, and how many days of beans you have left.
 - **Share cards.** Turn a brew or your stats into an image, in four colour ways.
-- **Bean scanning.** Photograph a bag and on-device OCR fills in the roaster, origin, process and more.
+- **Bean scanning.** Photograph a bag and on-device OCR fills in the roaster, origin, process and more. The photo is kept with the bag.
+- **Bag tracking.** Enter a bag's weight and a little bag icon empties as you brew from it.
 - **Gear.** Save your espresso machines, grinders, brewers and tools, and set defaults for new brews.
 - **Recipes.** Built-in and custom recipes with a pour plan chart, shared as a text or `curdle://` link.
 - **Themes.** Light, dark or system, with Material You, Synthwave, Retro, Pokedex and PixelArt.

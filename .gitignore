@@ -6,3 +6,7 @@ local.properties
 
 # Private notes
 UPCOMING.md
+
+# Raw scale logs shared for debugging
+scale-logs/
+curdle-logs-*.zip

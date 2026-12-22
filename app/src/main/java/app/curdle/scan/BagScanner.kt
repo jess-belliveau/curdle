@@ -2,6 +2,7 @@ package app.curdle.scan
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.ImageFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.*
@@ -25,11 +26,18 @@ import app.curdle.data.Bag
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import java.util.UUID
 
-/** Camera preview; on capture, runs on-device OCR and returns a pre-filled [Bag] for the user to confirm. */
+/**
+ * Camera preview; on capture, runs on-device OCR and returns a pre-filled [Bag] for the user to confirm,
+ * plus the label photo as an upright, downscaled JPEG (null if it couldn't be encoded).
+ * With [readLabel] off it only takes the photo, and the [Bag] is null.
+ */
 @Composable
-fun BagScanner(modifier: Modifier = Modifier, onResult: (Bag) -> Unit, onCancel: () -> Unit) {
+fun BagScanner(modifier: Modifier = Modifier, readLabel: Boolean = true, onResult: (Bag?, ByteArray?) -> Unit, onCancel: () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onCancel)
     val ctx = LocalContext.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
@@ -38,7 +46,7 @@ fun BagScanner(modifier: Modifier = Modifier, onResult: (Bag) -> Unit, onCancel:
 
     if (!granted) {
         Column(modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Camera permission is needed to scan a bag.")
+            Text(if (readLabel) "Camera permission is needed to scan a bag." else "Camera permission is needed to take a photo.")
             Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }) { Text("Grant") }
             TextButton(onClick = onCancel) { Text("Cancel") }
         }
@@ -46,6 +54,7 @@ fun BagScanner(modifier: Modifier = Modifier, onResult: (Bag) -> Unit, onCancel:
     }
 
     val owner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).build() }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -75,7 +84,11 @@ fun BagScanner(modifier: Modifier = Modifier, onResult: (Bag) -> Unit, onCancel:
 
         Column(Modifier.align(Alignment.BottomCenter).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Text(if (busy) "Reading label…" else "Point at the bag label, then tap the button",
+            Text(when {
+                    busy -> if (readLabel) "Reading label…" else "Saving photo…"
+                    readLabel -> "Point at the bag label, then tap the button"
+                    else -> "Frame the bag, then tap the button"
+                },
                 color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
             // Shutter button.
             LargeFloatingActionButton(
@@ -87,9 +100,22 @@ fun BagScanner(modifier: Modifier = Modifier, onResult: (Bag) -> Unit, onCancel:
                         override fun onCaptureSuccess(image: ImageProxy) {
                             val media = image.image
                             if (media == null) { image.close(); busy = false; error = "Capture failed"; return }
-                            recognizer.process(InputImage.fromMediaImage(media, image.imageInfo.rotationDegrees))
-                                .addOnSuccessListener { onResult(BagParser.parse(it.text)) }
-                                .addOnFailureListener { busy = false; error = "Couldn't read text — fill in by hand"; onResult(Bag(UUID.randomUUID().toString(), "")) }
+                            val rotation = image.imageInfo.rotationDegrees
+                            // Keep the label photo: copy the JPEG out now, shrink it off the main thread while OCR runs.
+                            val jpeg = if (image.format == ImageFormat.JPEG) image.planes[0].buffer.let { b -> ByteArray(b.remaining()).also { b.get(it) } } else null
+                            val photo = scope.async(Dispatchers.Default) { jpeg?.let { runCatching { PhotoCodec.encode(it, rotation) }.getOrNull() } }
+                            if (!readLabel) {
+                                image.close()
+                                scope.launch {
+                                    val bytes = photo.await()
+                                    if (bytes == null) { busy = false; error = "Couldn't save the photo — try again" } else onResult(null, bytes)
+                                }
+                                return
+                            }
+                            fun done(bag: Bag) = scope.launch { onResult(bag, photo.await()) }
+                            recognizer.process(InputImage.fromMediaImage(media, rotation))
+                                .addOnSuccessListener { done(BagParser.parse(it.text)) }
+                                .addOnFailureListener { busy = false; error = "Couldn't read text — fill in by hand"; done(Bag(UUID.randomUUID().toString(), "")) }
                                 .addOnCompleteListener { image.close() }
                         }
                         override fun onError(e: ImageCaptureException) { busy = false; error = "Capture failed: ${e.message}" }

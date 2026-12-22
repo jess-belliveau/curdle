@@ -1,7 +1,10 @@
 package app.curdle.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -13,6 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,6 +33,7 @@ import app.curdle.BuildConfig
 import app.curdle.ble.LumicurveLog
 import app.curdle.data.PullMeta
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
@@ -40,6 +45,12 @@ fun DebugScreen(vm: AppViewModel, modifier: Modifier) {
     val data by vm.data.collectAsStateWithLifecycle()
     var viewing by remember { mutableStateOf<LogTarget?>(null) }
     viewing?.let { t -> LogViewer(vm, t, modifier) { viewing = null }; return }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    // The system file picker: Google Drive, Downloads, or any other storage provider on the phone.
+    val saveAll = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch { saveTo(vm, ctx, uri, "logs") { vm.exportAllLogs(it) } }
+    }
 
     val scaleBrews = data.brews.filter { it.source == "scale" }.sortedWith(compareByDescending<app.curdle.data.Brew> { it.sortKey }.thenByDescending { it.seq })
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -52,6 +63,9 @@ fun DebugScreen(vm: AppViewModel, modifier: Modifier) {
                         "${scaleBrews.size} scale brews (${scaleBrews.count { it.hidden }} hidden, ${scaleBrews.count { it.archived }} archived) · " +
                         "${data.brews.count { it.source == "manual" }} manual · data file ${vm.dataFileBytes() / 1024} KB",
                         style = MaterialTheme.typography.bodySmall)
+                    if (data.pulls.isNotEmpty()) OutlinedButton(onClick = { saveAll.launch("curdle-logs-${fileStamp()}.zip") }, Modifier.padding(top = 8.dp)) {
+                        Icon(Icons.Filled.SaveAlt, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Save all logs (.zip)…")
+                    }
                 }
             }
         }
@@ -89,6 +103,10 @@ private val TAGS = listOf("[SW]", "[MP]", "[SYS]", "[RTC]", "restart=", "lock=",
 private fun LogViewer(vm: AppViewModel, target: LogTarget, modifier: Modifier, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val saveOne = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch { saveTo(vm, ctx, uri, "log") { vm.exportLog(target.pull, it) } }
+    }
     val lines by produceState<List<String>?>(null, target.pull.id) { value = withContext(Dispatchers.IO) { vm.logText(target.pull).split("\n") } }
     var query by remember { mutableStateOf("") }
     var tag by remember { mutableStateOf<String?>(null) }
@@ -108,6 +126,7 @@ private fun LogViewer(vm: AppViewModel, target: LogTarget, modifier: Modifier, o
                     type = "text/plain"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }, "Share raw log"))
             }) { Icon(Icons.Filled.Share, "Share raw log") }
+            IconButton(onClick = { saveOne.launch("curdle-log-${target.pull.id}.log") }) { Icon(Icons.Filled.SaveAlt, "Save raw log to…") }
         }
         if (all == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }; return@Column }
 
@@ -149,4 +168,17 @@ private fun LogViewer(vm: AppViewModel, target: LogTarget, modifier: Modifier, o
             }
         }
     }
+}
+
+private fun fileStamp(): String = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT).format(Date())
+
+/** Writes to a document the user picked in the system file picker, then reports how it went. */
+private suspend fun saveTo(vm: AppViewModel, ctx: android.content.Context, uri: Uri, what: String, write: (java.io.OutputStream) -> Unit) {
+    val ok = withContext(Dispatchers.IO) {
+        // New documents are empty; "wt" also truncates on overwrite, but not every provider supports it.
+        val out = runCatching { ctx.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
+            ?: runCatching { ctx.contentResolver.openOutputStream(uri, "w") }.getOrNull()
+        out?.use { runCatching { write(it) }.isSuccess } ?: false
+    }
+    vm.say(if (ok) "Saved $what" else "Couldn't save the $what")
 }

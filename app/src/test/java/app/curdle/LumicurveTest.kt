@@ -137,6 +137,43 @@ class StatsTest {
     }
 }
 
+class BagTrackingTest {
+    @Test fun fullnessFollowsWhatsLeft() {
+        assertEquals(0.5f, app.curdle.data.Bag("b", "x", weightG = 125, startWeightG = 250).fullness!!, 0.001f)
+        assertEquals(0f, app.curdle.data.Bag("b", "x", weightG = 0, startWeightG = 250).fullness!!, 0.001f)
+        org.junit.Assert.assertNull(app.curdle.data.Bag("b", "x", weightG = 100).fullness)
+    }
+
+    @Test fun legacyBagsGetAStartWeight() {
+        val d = app.curdle.data.AppData(
+            bags = listOf(app.curdle.data.Bag("b", "x", weightG = 200), app.curdle.data.Bag("e", "empty")),
+            brews = listOf(
+                app.curdle.data.Brew(id = "1", bagId = "b", doseG = 18f),
+                app.curdle.data.Brew(id = "2", bagId = "b", doseG = 15.5f),
+                app.curdle.data.Brew(id = "3", bagId = "b", doseG = 20f, hidden = true),
+            ),
+        ).migrated()
+        assertEquals(233, d.bags[0].startWeightG)
+        assertEquals(0, d.bags[1].startWeightG)
+    }
+
+    @Test fun photoSubsamplingNeverDropsBelowTarget() {
+        assertEquals(2, app.curdle.scan.PhotoCodec.sampleSize(4032, 1600))   // 2016 px, then scaled to 1600
+        assertEquals(1, app.curdle.scan.PhotoCodec.sampleSize(1600, 1600))
+        assertEquals(1, app.curdle.scan.PhotoCodec.sampleSize(900, 1600))
+        assertEquals(4, app.curdle.scan.PhotoCodec.sampleSize(4032, 1000))
+    }
+
+    @Test fun editingBagWeightKeepsGramsUsed() {
+        val start = app.curdle.data.Bag("b", "x", weightG = 0)
+        assertEquals(250, app.curdle.ui.withStartWeight(start, start, 250, isNew = true).weightG)
+        val used = app.curdle.data.Bag("b", "x", weightG = 200, startWeightG = 250) // 50 g brewed
+        val typing = app.curdle.ui.withStartWeight(used, used, 2, isNew = false)  // mid-edit, clamps at 0
+        assertEquals(0, typing.weightG)
+        assertEquals(290, app.curdle.ui.withStartWeight(used, typing, 340, isNew = false).weightG)
+    }
+}
+
 class GearTest {
     @Test fun gearAppliesByMode() {
         org.junit.Assert.assertTrue(app.curdle.data.GearKind.appliesTo("Espresso machine", "espresso"))
