@@ -39,6 +39,14 @@ fun BeansScreen(vm: AppViewModel, modifier: Modifier) {
     val data by vm.data.collectAsStateWithLifecycle()
     var scanning by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Bag?>(null) }
+    /** Bag open in the read-only card view; looked up live so edits show straight away. */
+    var viewingId by remember { mutableStateOf<String?>(null) }
+    val cardName by vm.prefs.card.collectAsStateWithLifecycle()
+    // Opened from the bags widget: show that bag.
+    val open by vm.openRequest.collectAsStateWithLifecycle()
+    LaunchedEffect(open) {
+        open?.bagId?.let { id -> viewingId = id; vm.openRequest.value = null }
+    }
     /** True while the camera is open to take a photo for [editing] (dialog edits are parked in [editing]). */
     var takingPhoto by remember { mutableStateOf(false) }
     /** Photos written while the dialog is open; whichever the saved bag doesn't keep get deleted on close. */
@@ -70,7 +78,7 @@ fun BeansScreen(vm: AppViewModel, modifier: Modifier) {
         if (data.bags.isEmpty()) Empty("No beans yet. Tap the camera to scan a bag, or + to add one by hand.")
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 160.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(data.bags, key = { it.id }) { b ->
-                Card(Modifier.fillMaxWidth().clickable { editing = b }) {
+                Card(Modifier.fillMaxWidth().clickable { viewingId = b.id }) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         vm.bagPhoto(b)?.let { BagPhoto(it, 56.dp, Modifier.padding(end = 12.dp).size(56.dp)) }
                         Column(Modifier.weight(1f)) {
@@ -94,6 +102,13 @@ fun BeansScreen(vm: AppViewModel, modifier: Modifier) {
             FloatingActionButton(onClick = { scanning = true }) { Icon(Icons.Filled.CameraAlt, "Scan bag") }
         }
     }
+    data.bags.firstOrNull { it.id == viewingId }?.let { b ->
+        val usage = remember(data.brews, b.id) {
+            val mine = data.brews.filter { it.bagId == b.id && !it.hidden }
+            BagUsage(mine.size, mine.sumOf { it.doseG.toDouble() }.toFloat(), mine.maxOfOrNull { it.createdAt } ?: 0L)
+        }
+        BagView(b, vm.bagPhoto(b), usage, cardPalette(cardName), onEdit = { editing = b }, onDismiss = { viewingId = null })
+    }
     editing?.let { b ->
         // A new photo belongs to the bag only once it's saved; anything else left behind is dropped.
         fun close() { pending.forEach(vm::discardBagPhoto); pending.clear(); editing = null }
@@ -104,7 +119,7 @@ fun BeansScreen(vm: AppViewModel, modifier: Modifier) {
                     ?.let { store(b.id, it) }
                     .also { if (it == null) vm.say("Couldn't read that photo") }
             },
-            onSave = { vm.saveBag(it); close() }, onDelete = { vm.deleteBag(b.id); close() }, onDismiss = { close() })
+            onSave = { vm.saveBag(it); close() }, onDelete = { vm.deleteBag(b.id); viewingId = null; close() }, onDismiss = { close() })
     }
 }
 

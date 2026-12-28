@@ -2,9 +2,9 @@
   <defs><clipPath id="m"><circle cx="54" cy="54" r="54"/></clipPath></defs>
   <g clip-path="url(#m)">
     <rect width="108" height="108" fill="#3B2417"/>
-    <g transform="rotate(35 54 54)">
-      <path fill="#F3E3C7" d="M35,54 a19,27 0 1,0 38,0 a19,27 0 1,0 -38,0 z"/>
-      <path fill="none" stroke="#3B2417" stroke-width="3.4" stroke-linecap="round" d="M54,27 C42,42 66,66 54,81"/>
+    <g transform="translate(54 54) scale(0.94) translate(-54 -54) rotate(-18 54 54)">
+      <path fill="#F3E3C7" d="M54,23 C60,33 77,49 77,63 C77,76 67,85 54,85 C41,85 31,76 31,63 C31,49 48,33 54,23 Z"/>
+      <path fill="none" stroke="#3B2417" stroke-width="3.4" stroke-linecap="round" d="M54,63 a3,3 0 0 1 6,0 a6,6 0 0 1 -12,0 a9,9 0 0 1 18,0 a12,12 0 0 1 -12,12"/>
     </g>
   </g>
 </svg>

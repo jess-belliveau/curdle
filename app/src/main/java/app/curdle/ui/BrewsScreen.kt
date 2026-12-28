@@ -63,6 +63,9 @@ fun BrewsScreen(vm: AppViewModel, modifier: Modifier) {
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<Brew?>(null) }
     var sharing by remember { mutableStateOf<Brew?>(null) }
+    /** Brew open in the read-only card view; looked up live so edits show straight away. */
+    var viewingId by remember { mutableStateOf<String?>(null) }
+    val cardName by vm.prefs.card.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(View.All) }
     var sort by rememberSaveable { mutableStateOf(SortBy.Newest) }
 
@@ -121,7 +124,7 @@ fun BrewsScreen(vm: AppViewModel, modifier: Modifier) {
                     favorite = b.favorite, archived = b.archived,
                     onFavorite = { vm.toggleFavorite(b) }, onArchive = { vm.toggleArchive(b) }, onDelete = { vm.deleteBrew(b) },
                 ) {
-                    Card(Modifier.fillMaxWidth().clickable { editing = b }) {
+                    Card(Modifier.fillMaxWidth().clickable { viewingId = b.id }) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text((b.recipeTitle ?: b.mode.replaceFirstChar { it.uppercase() }), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -148,13 +151,17 @@ fun BrewsScreen(vm: AppViewModel, modifier: Modifier) {
             Icon(Icons.Filled.Add, "Add brew")
         }
     }
+    all.firstOrNull { it.id == viewingId }?.let { b ->
+        BrewView(b, bags.bags.firstOrNull { it.id == b.bagId }, cardPalette(cardName),
+            onEdit = { editing = b }, onShare = { sharing = b }, onDismiss = { viewingId = null })
+    }
     sharing?.let { b ->
         ShareCardDialog(b, bags.bags.firstOrNull { it.id == b.bagId }, vm.prefs, onDone = { sharing = null })
     }
     editing?.let { b ->
         BrewDialog(b, bags.bags, bags.gear, recipes, onSave = { vm.saveBrew(it); editing = null },
             onShare = if (all.any { it.id == b.id }) ({ cur -> sharing = cur }) else null,
-            onDelete = if (all.any { it.id == b.id }) ({ vm.deleteBrew(b); editing = null }) else null, onDismiss = { editing = null })
+            onDelete = if (all.any { it.id == b.id }) ({ vm.deleteBrew(b); editing = null; viewingId = null }) else null, onDismiss = { editing = null })
     }
 }
 

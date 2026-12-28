@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview of widget_stats.xml. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg"
+    android:gravity="center_vertical" android:orientation="vertical" android:padding="12dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp"
+        android:layout_marginBottom="8dp" android:letterSpacing="0.15" android:text="LAST 7 DAYS"
+        android:textColor="#C9A878" android:textSize="11sp" android:textStyle="bold" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginHorizontal="3dp" android:background="@drawable/widget_box" android:gravity="center"
+            android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:text="12" android:textColor="#F3E3C7" android:textSize="20sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.12"
+                android:maxLines="1" android:text="BREWS" android:textColor="#C9A878" android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginHorizontal="3dp" android:background="@drawable/widget_box" android:gravity="center"
+            android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:text="216 g" android:textColor="#F3E3C7" android:textSize="20sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.12"
+                android:maxLines="1" android:text="COFFEE" android:textColor="#C9A878" android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginHorizontal="3dp" android:background="@drawable/widget_box" android:gravity="center"
+            android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:text="1:2.1" android:textColor="#F3E3C7" android:textSize="20sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.12"
+                android:maxLines="1" android:text="RATIO" android:textColor="#C9A878" android:textSize="11sp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginHorizontal="3dp" android:background="@drawable/widget_box" android:gravity="center"
+            android:orientation="vertical" android:paddingVertical="8dp">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:text="5 d" android:textColor="#F3E3C7" android:textSize="20sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:letterSpacing="0.12"
+                android:maxLines="1" android:text="STREAK" android:textColor="#C9A878" android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="4dp" android:layout_marginTop="8dp" android:maxLines="1" android:ellipsize="end"
+        android:text="avg 0:31 · ★ 4.2 · best streak 9 d" android:textColor="#C9A878" android:textSize="12sp" />
+</LinearLayout>

@@ -37,6 +37,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun say(text: String, undoLabel: String? = null, undo: (() -> Unit)? = null) { messages.tryEmit(UiMessage(text, undoLabel, undo)) }
     private var syncJob: Job? = null
 
+    /** A request to jump to a tab (and maybe a bag), e.g. from a home-screen widget. Cleared by whoever handles it. */
+    data class OpenRequest(val tab: String, val bagId: String? = null)
+    val openRequest = MutableStateFlow<OpenRequest?>(null)
+
     /** Pull the scale's log, persist the raw text first, then derive brews from every stored log. */
     fun syncFrom(address: String) {
         if (syncJob?.isActive == true) return

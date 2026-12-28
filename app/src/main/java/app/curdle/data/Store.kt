@@ -8,11 +8,11 @@ import java.io.File
 
 /** Tiny JSON-file persistence. Plenty for an MVP; swap for Room when data grows. */
 class Store(context: Context) {
+    private val appContext = context.applicationContext
     internal val dataFile = File(context.filesDir, "curdle.json")
     private val file get() = dataFile
     private val logDir = File(context.filesDir, "logs").apply { mkdirs() }
     private val photoDir = File(context.filesDir, "bags").apply { mkdirs() }
-    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _data = MutableStateFlow(load())
     val data: StateFlow<AppData> = _data
 
@@ -38,9 +38,7 @@ class Store(context: Context) {
         photoDir.listFiles()?.forEach { if (it.name !in keep) it.delete() }
     }
 
-    private fun load(): AppData = runCatching {
-        json.decodeFromString<AppData>(file.readText()).migrated()
-    }.getOrDefault(AppData())
+    private fun load(): AppData = read(file)
 
     @Synchronized
     fun update(block: (AppData) -> AppData) {
@@ -51,6 +49,7 @@ class Store(context: Context) {
             tmp.writeText(json.encodeToString(AppData.serializer(), next))
             tmp.renameTo(file)
         }
+        app.curdle.widget.Widgets.refresh(appContext)
     }
 
     /**
@@ -72,4 +71,18 @@ class Store(context: Context) {
     fun pullFile(meta: PullMeta): File = File(logDir, "${meta.id}.log")
 
     fun readPull(meta: PullMeta): String = runCatching { File(logDir, "${meta.id}.log").readText() }.getOrDefault("")
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+        private fun read(file: File): AppData = runCatching {
+            json.decodeFromString<AppData>(file.readText()).migrated()
+        }.getOrDefault(AppData())
+
+        /**
+         * Reads the saved data without opening a [Store]. For widgets: a Store would prune bag photos,
+         * which could delete one the app has just taken but not saved yet.
+         */
+        fun read(context: Context): AppData = read(File(context.filesDir, "curdle.json"))
+    }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bags with beans left, one card each; swipe the stack to flip between them. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:padding="10dp">
+    <StackView android:id="@+id/bags_stack" android:layout_width="match_parent" android:layout_height="match_parent" android:loopViews="true" />
+    <TextView android:id="@+id/bags_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
+        android:padding="12dp" android:text="@string/widget_bags_empty" android:textColor="#C9A878" android:textSize="13sp" />
+</FrameLayout>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget picker preview of the bags widget. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:padding="10dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/widget_card" android:gravity="center_vertical" android:orientation="horizontal" android:padding="14dp">
+        <ImageView android:layout_width="56dp" android:layout_height="56dp" android:layout_marginEnd="14dp"
+            android:contentDescription="Bag fullness" android:src="@drawable/widget_bag_sample" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
+                android:maxLines="2" android:text="Yirgacheffe Kochere" android:textColor="#F3E3C7" android:textSize="16sp" android:textStyle="bold" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
+                android:maxLines="1" android:text="SEVEN SEEDS" android:textColor="#C9A878" android:textSize="12sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                android:text="140 g left" android:textColor="#F3E3C7" android:textSize="20sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="of 250 g · ≈ 9 days" android:textColor="#C9A878" android:textSize="12sp" />
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top"
+            android:text="1 / 3" android:textColor="#C9A878" android:textSize="11sp" />
+    </LinearLayout>
+</FrameLayout>

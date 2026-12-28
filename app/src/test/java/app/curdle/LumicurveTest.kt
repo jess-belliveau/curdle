@@ -174,6 +174,39 @@ class BagTrackingTest {
     }
 }
 
+class WidgetDataTest {
+    private val day = 86_400_000L
+    private val now = 1_800_000_000_000L
+    private fun bag(id: String, left: Int, start: Int = 250, created: Long = 0L) =
+        app.curdle.data.Bag(id, "Bag $id", weightG = left, startWeightG = start, createdAt = created)
+    private fun brew(id: String, bag: String?, daysAgo: Long, dose: Float = 18f, hidden: Boolean = false) =
+        app.curdle.data.Brew(id = id, bagId = bag, createdAt = now - daysAgo * day, doseG = dose, yieldG = 36f, seconds = 30, hidden = hidden)
+
+    @Test fun bagsWithBeansLeftMostRecentlyUsedFirst() {
+        val d = app.curdle.data.AppData(
+            bags = listOf(bag("old", 100), bag("empty", 0), bag("recent", 200), bag("new", 250, created = now)),
+            brews = listOf(brew("1", "old", 5), brew("2", "recent", 1), brew("3", "empty", 0)),
+        )
+        val rows = app.curdle.widget.WidgetData.bags(d, now)
+        assertEquals(listOf("recent", "old", "new"), rows.map { it.id }) // unbrewed bags last; empty bags left out
+    }
+
+    @Test fun daysLeftAtThirtyDayPace() {
+        // 10 brews x 15 g over the last 30 days = 5 g/day; 200 g left -> 40 days. Hidden brews don't count.
+        val d = app.curdle.data.AppData(
+            bags = listOf(bag("b", 200)),
+            brews = (0L until 10L).map { brew("x$it", "b", it * 2, dose = 15f) } + brew("h", "b", 1, dose = 100f, hidden = true) + brew("old", "b", 40, dose = 100f),
+        )
+        assertEquals(40, app.curdle.widget.WidgetData.bags(d, now).single().daysLeft)
+        assertNull(app.curdle.widget.WidgetData.bags(app.curdle.data.AppData(bags = listOf(bag("idle", 100))), now).single().daysLeft)
+    }
+
+    @Test fun weekStatsSkipHiddenBrews() {
+        val d = app.curdle.data.AppData(brews = listOf(brew("a", null, 0), brew("b", null, 3), brew("c", null, 2, hidden = true), brew("d", null, 9)))
+        assertEquals(2, app.curdle.widget.WidgetData.week(d, now, java.time.ZoneId.of("UTC")).brews)
+    }
+}
+
 class GearTest {
     @Test fun gearAppliesByMode() {
         org.junit.Assert.assertTrue(app.curdle.data.GearKind.appliesTo("Espresso machine", "espresso"))

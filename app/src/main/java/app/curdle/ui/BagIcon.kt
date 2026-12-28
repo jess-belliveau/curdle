@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -23,9 +24,14 @@ private const val LOW = 0.15f
  * A null [fullness] (start weight unknown) draws an empty outline.
  */
 @Composable
-fun BagIcon(fullness: Float?, modifier: Modifier = Modifier, size: Dp = 24.dp) {
-    val outline = MaterialTheme.colorScheme.onSurfaceVariant
-    val fill = if (fullness != null && fullness < LOW) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+fun BagIcon(
+    fullness: Float?, modifier: Modifier = Modifier, size: Dp = 24.dp,
+    outlineColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fillColor: Color = MaterialTheme.colorScheme.primary,
+    lowColor: Color = MaterialTheme.colorScheme.error,
+) {
+    val outline = outlineColor
+    val fill = if (fullness != null && fullness < LOW) lowColor else fillColor
     val label = fullness?.let { "Bag ${(it * 100).toInt()}% full" } ?: "Bag"
     Canvas(modifier.size(size).semantics { contentDescription = label }) {
         val w = this.size.width

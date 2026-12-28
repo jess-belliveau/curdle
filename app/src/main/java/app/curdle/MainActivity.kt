@@ -39,6 +39,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(i: Intent?) {
+        i?.getStringExtra(app.curdle.widget.Widgets.EXTRA_TAB)?.let { tab ->
+            vm.openRequest.value = AppViewModel.OpenRequest(tab, i.getStringExtra(app.curdle.widget.Widgets.EXTRA_BAG))
+            return
+        }
         val text = when (i?.action) {
             Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)
             Intent.ACTION_VIEW -> i.dataString
@@ -54,6 +58,12 @@ private enum class Tab(val label: String) { Brews("Brews"), Stats("Stats"), Bean
 @Composable
 fun CurdleApp(vm: AppViewModel) {
     var tab by remember { mutableStateOf(Tab.Brews) }
+    val open by vm.openRequest.collectAsState()
+    LaunchedEffect(open) {
+        val req = open ?: return@LaunchedEffect
+        Tab.entries.firstOrNull { it.name == req.tab }?.let { tab = it }
+        if (req.bagId == null) vm.openRequest.value = null // a bag request is cleared by the Beans screen once it opens the bag
+    }
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
         vm.messages.collect { m ->
