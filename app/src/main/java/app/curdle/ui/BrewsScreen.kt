@@ -1,9 +1,5 @@
 package app.curdle.ui
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,8 +36,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.curdle.AppViewModel
-import app.curdle.SyncState
-import app.curdle.ble.FoundDevice
 import app.curdle.data.Bag
 import app.curdle.data.Gear
 import app.curdle.data.GearKind
@@ -89,7 +83,6 @@ fun BrewsScreen(vm: AppViewModel, modifier: Modifier) {
 
     Box(modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { SyncCard(vm) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,7 +106,7 @@ fun BrewsScreen(vm: AppViewModel, modifier: Modifier) {
             }
             if (brews.isEmpty()) item {
                 Text(when (view) {
-                    View.All -> "No brews yet. Sync from your Lumicurve, or add one by hand with +."
+                    View.All -> "No brews yet. Tap the sync button at the top to pull from your Lumicurve, or add one by hand with +."
                     View.Favourites -> "No favourites yet. Swipe a brew to the right to favourite it."
                     View.Archived -> "Nothing archived. Swipe a brew to the left to archive it."
                 }, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp))
@@ -255,57 +248,6 @@ private fun SwipeRow(
 }
 
 private const val HOLD_MS = 800L
-
-@Composable
-private fun SyncCard(vm: AppViewModel) {
-    val sync by vm.sync.collectAsStateWithLifecycle()
-    val devices by vm.client.devices.collectAsStateWithLifecycle()
-    val scanning by vm.client.scanning.collectAsStateWithLifecycle()
-    var confirm by remember { mutableStateOf<FoundDevice?>(null) }
-    val perms = if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-    else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-    var btOff by remember { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (r.values.all { it }) btOff = !vm.client.startScan()
-    }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("MAVO Lumicurve", style = MaterialTheme.typography.titleMedium)
-            when (val s = sync) {
-                is SyncState.Working -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text(s.message)
-                }
-                SyncState.Idle -> {
-                    Text("Wake the scale first. It must be running on battery, not charging.", style = MaterialTheme.typography.bodySmall)
-                    if (btOff) Text("Bluetooth is off.", color = MaterialTheme.colorScheme.error)
-                    Button(onClick = { launcher.launch(perms) }, enabled = !scanning) { Text(if (scanning) "Scanning…" else "Find scale to sync") }
-                    devices.forEach { d ->
-                        ListItem(
-                            headlineContent = { Text(d.name) },
-                            supportingContent = { Text(d.address + if (d.isMavo) " · Lumicurve" else "") },
-                            trailingContent = { Text("${d.rssi} dBm") },
-                            modifier = Modifier.clickable { vm.client.stopScan(); confirm = d },
-                        )
-                    }
-                }
-            }
-        }
-    }
-    confirm?.let { d ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Sync ${d.name}?") },
-            text = {
-                Text("This downloads the scale's brew log. Reported by other users: the scale then clears that log from its own memory, " +
-                    "and Curdle sets the scale's clock. A copy is saved on this phone before anything is processed. " +
-                    "Protocol worked out by the community on one firmware version (008.06); not verified by MAVO.\n\n" +
-                    "Sync from one phone only, so history isn't split across devices.")
-            },
-            confirmButton = { TextButton(onClick = { vm.syncFrom(d.address); confirm = null }) { Text("Sync") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
-        )
-    }
-}
 
 @Composable
 private fun BrewDialog(initial: Brew, bags: List<Bag>, gear: List<Gear>, recipes: List<Recipe>, onSave: (Brew) -> Unit, onShare: ((Brew) -> Unit)?, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {

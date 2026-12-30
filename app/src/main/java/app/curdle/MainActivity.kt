@@ -5,15 +5,23 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import app.curdle.data.ThemeMode
 import app.curdle.ui.*
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -57,11 +65,14 @@ private enum class Tab(val label: String) { Brews("Brews"), Stats("Stats"), Bean
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CurdleApp(vm: AppViewModel) {
-    var tab by remember { mutableStateOf(Tab.Brews) }
+    val tabs = remember { Tab.entries.filter { it != Tab.Debug || BuildConfig.DEBUG } }
+    val pager = rememberPagerState { tabs.size }
+    val scope = rememberCoroutineScope()
+    val tab = tabs[pager.currentPage]
     val open by vm.openRequest.collectAsState()
     LaunchedEffect(open) {
         val req = open ?: return@LaunchedEffect
-        Tab.entries.firstOrNull { it.name == req.tab }?.let { tab = it }
+        tabs.indexOfFirst { it.name == req.tab }.takeIf { it >= 0 }?.let { pager.scrollToPage(it) }
         if (req.bagId == null) vm.openRequest.value = null // a bag request is cleared by the Beans screen once it opens the bag
     }
     val snack = remember { SnackbarHostState() }
@@ -74,19 +85,31 @@ fun CurdleApp(vm: AppViewModel) {
 
     var settings by remember { mutableStateOf(false) }
     if (settings) SettingsDialog(vm.prefs) { settings = false }
+    var syncing by remember { mutableStateOf(false) }
+    if (syncing) SyncDialog(vm) { syncing = false }
+    val sync by vm.sync.collectAsState()
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Curdle") },
-                actions = { IconButton(onClick = { settings = true }) { Icon(Icons.Filled.Palette, "Appearance") } },
+                // Tap the app name for appearance settings.
+                title = {
+                    Text("Curdle", Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Appearance") { settings = true }
+                        .padding(horizontal = 6.dp, vertical = 2.dp))
+                },
+                actions = {
+                    IconButton(onClick = { syncing = true }) {
+                        if (sync is SyncState.Working) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Filled.Sync, "Sync scale")
+                    }
+                },
             )
         },
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             NavigationBar {
-                Tab.entries.filter { it != Tab.Debug || BuildConfig.DEBUG }.forEach { t ->
+                tabs.forEachIndexed { i, t ->
                     NavigationBarItem(
-                        selected = tab == t, onClick = { tab = t }, label = { Text(t.label) }, alwaysShowLabel = false,
+                        selected = tab == t, onClick = { scope.launch { pager.animateScrollToPage(i) } }, label = { Text(t.label) }, alwaysShowLabel = false,
                         icon = {
                             Icon(
                                 when (t) {
@@ -104,14 +127,17 @@ fun CurdleApp(vm: AppViewModel) {
             }
         },
     ) { pad ->
-        val m = Modifier.padding(pad)
-        when (tab) {
-            Tab.Brews -> BrewsScreen(vm, m)
-            Tab.Stats -> StatsScreen(vm, m)
-            Tab.Beans -> BeansScreen(vm, m)
-            Tab.Gear -> GearScreen(vm, m)
-            Tab.Recipes -> RecipesScreen(vm, m)
-            Tab.Debug -> DebugScreen(vm, m)
+        // Swipe left/right anywhere to change tab. Brew cards keep their own swipe (favourite/archive).
+        HorizontalPager(pager, Modifier.padding(pad).fillMaxSize(), key = { tabs[it].name }) { page ->
+            val m = Modifier.fillMaxSize()
+            when (tabs[page]) {
+                Tab.Brews -> BrewsScreen(vm, m)
+                Tab.Stats -> StatsScreen(vm, m)
+                Tab.Beans -> BeansScreen(vm, m)
+                Tab.Gear -> GearScreen(vm, m)
+                Tab.Recipes -> RecipesScreen(vm, m)
+                Tab.Debug -> DebugScreen(vm, m)
+            }
         }
     }
 }
